@@ -7,6 +7,14 @@ if (project.extensions.findByName('kotlin') == null) {
   apply plugin: 'kotlin-android'
 }
 
+// expo-modules-core's helper applies kotlin-android and its KotlinExpoModulesCorePlugin. It
+// used to run inside buildscript {}, i.e. before com.android.library, which AGP 9 built-in
+// Kotlin rejects ("The 'org.jetbrains.kotlin.android' plugin is no longer required"). Run it
+// here instead, and only when the Kotlin Gradle plugin is in use.
+if (project.plugins.hasPlugin('org.jetbrains.kotlin.android') && project.ext.has('applyKotlinExpoModulesCorePlugin')) {
+  applyKotlinExpoModulesCorePlugin()
+}
+
 apply plugin: 'maven-publish'
 
 group = 'io.livekit.reactnative.expo'
@@ -16,7 +24,6 @@ buildscript {
   def expoModulesCorePlugin = new File(project(":expo-modules-core").projectDir.absolutePath, "ExpoModulesCorePlugin.gradle")
   if (expoModulesCorePlugin.exists()) {
     apply from: expoModulesCorePlugin
-    applyKotlinExpoModulesCorePlugin()
   }
 
   // Simple helper that allows the root project to override versions declared by this library.
@@ -57,6 +64,11 @@ afterEvaluate {
   }
 }
 
+// The Kotlin Gradle plugin adds `kotlinOptions` to the android extension; AGP 9 built-in
+// Kotlin does not, and takes jvmTarget from compileOptions.targetCompatibility instead.
+def hasKotlinOptions = project.android instanceof ExtensionAware &&
+  project.android.extensions.findByName('kotlinOptions') != null
+
 android {
   compileSdkVersion safeExtGet("compileSdkVersion", 33)
 
@@ -67,8 +79,10 @@ android {
       targetCompatibility JavaVersion.VERSION_11
     }
 
-    kotlinOptions {
-      jvmTarget = JavaVersion.VERSION_11.majorVersion
+    if (hasKotlinOptions) {
+      kotlinOptions {
+        jvmTarget = JavaVersion.VERSION_11.majorVersion
+      }
     }
   } else {
     compileOptions {
@@ -76,8 +90,10 @@ android {
       targetCompatibility JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-      jvmTarget = JavaVersion.VERSION_17
+    if (hasKotlinOptions) {
+      kotlinOptions {
+        jvmTarget = JavaVersion.VERSION_17
+      }
     }
   }
 
